@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Salem Helper</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: linear-gradient(180deg, #120000, #000);
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: #1b1b1b;
+      border-radius: 20px;
+      padding: 22px;
+      max-width: 430px;
+      margin: auto;
+      box-shadow: 0 0 25px #000;
+    }
+
+    h1, h2 {
+      color: #ff4444;
+    }
+
+    input, button {
+      width: 90%;
+      padding: 14px;
+      margin: 8px 0;
+      border-radius: 12px;
+      border: none;
+      font-size: 18px;
+    }
+
+    input {
+      background: #eee;
+      color: #000;
+    }
+
+    button {
+      background: #8b0000;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #b30000;
+    }
+
+    .player {
+      background: #333;
+    }
+
+    .selected {
+      background: green !important;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .result {
+      font-size: 24px;
+      margin-top: 20px;
+      color: #ffcc00;
+    }
+
+    .small {
+      font-size: 14px;
+      color: #aaa;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- หน้าเริ่มต้น -->
+  <div class="card" id="setup">
+    <h1>Salem Helper</h1>
+    <p>ใส่จำนวนผู้เล่น</p>
+
+    <input type="number" id="playerCount" min="3" placeholder="เช่น 8">
+
+    <button onclick="createNameInputs()">ถัดไป</button>
+
+    <div id="nameInputs"></div>
+  </div>
+
+  <!-- หน้าแม่มด -->
+  <div class="card hidden" id="witchPage">
+    <h2>🌙 เฟสกลางคืน</h2>
+    <p>แม่มดเลือกคนที่จะฆ่า 1 คน</p>
+    <div id="witchPlayers"></div>
+  </div>
+
+  <!-- หน้าสารภาพ -->
+  <div class="card hidden" id="confessPage">
+    <h2>☀️ เฟสตอนเช้า</h2>
+    <p>เลือกคนที่สารภาพได้มากกว่า 1 คน</p>
+    <p class="small">กดชื่อซ้ำเพื่อยกเลิก</p>
+
+    <div id="confessPlayers"></div>
+
+    <button onclick="confirmConfession()">Confirm</button>
+  </div>
+
+  <!-- หน้าสรุปผล -->
+  <div class="card hidden" id="resultPage">
+    <h2>ผลลัพธ์</h2>
+    <div class="result" id="resultText"></div>
+
+    <button onclick="nextRound()">เริ่มรอบต่อไป</button>
+    <button onclick="resetGame()">เริ่มเกมใหม่</button>
+  </div>
+
+  <script>
+    let players = [];
+    let witchTarget = null;
+    let confessedPlayers = [];
+
+    function createNameInputs() {
+      const count = parseInt(document.getElementById("playerCount").value);
+      const box = document.getElementById("nameInputs");
+
+      if (!count || count < 3) {
+        alert("กรุณาใส่จำนวนผู้เล่นอย่างน้อย 3 คน");
+        return;
+      }
+
+      box.innerHTML = "<p>ใส่ชื่อผู้เล่น</p>";
+
+      for (let i = 1; i <= count; i++) {
+        box.innerHTML += `
+          <input 
+            type="text" 
+            id="player${i}" 
+            placeholder="ชื่อผู้เล่น ${i}">
+        `;
+      }
+
+      box.innerHTML += `
+        <button onclick="savePlayers()">เริ่มเกม</button>
+      `;
+    }
+
+    function savePlayers() {
+      players = [];
+
+      const count = parseInt(document.getElementById("playerCount").value);
+
+      for (let i = 1; i <= count; i++) {
+        const name = document.getElementById(`player${i}`).value.trim();
+
+        if (!name) {
+          alert("กรุณากรอกชื่อผู้เล่นให้ครบ");
+          return;
+        }
+
+        players.push(name);
+      }
+
+      showWitchPage();
+    }
+
+    function showWitchPage() {
+      witchTarget = null;
+      confessedPlayers = [];
+
+      document.getElementById("setup").classList.add("hidden");
+      document.getElementById("resultPage").classList.add("hidden");
+      document.getElementById("witchPage").classList.remove("hidden");
+
+      const box = document.getElementById("witchPlayers");
+      box.innerHTML = "";
+
+      players.forEach(player => {
+        const btn = document.createElement("button");
+        btn.className = "player";
+        btn.innerText = player;
+
+        btn.onclick = () => selectWitchTarget(player);
+
+        box.appendChild(btn);
+      });
+    }
+
+    function selectWitchTarget(player) {
+      witchTarget = player;
+
+      document.getElementById("witchPage").classList.add("hidden");
+
+      showConfessPage();
+    }
+
+    function showConfessPage() {
+      confessedPlayers = [];
+
+      document.getElementById("confessPage").classList.remove("hidden");
+
+      const box = document.getElementById("confessPlayers");
+      box.innerHTML = "";
+
+      players.forEach(player => {
+        const btn = document.createElement("button");
+        btn.className = "player";
+        btn.innerText = player;
+
+        btn.onclick = () => toggleConfession(player, btn);
+
+        box.appendChild(btn);
+      });
+    }
+
+    function toggleConfession(player, btn) {
+      if (confessedPlayers.includes(player)) {
+        confessedPlayers = confessedPlayers.filter(p => p !== player);
+        btn.classList.remove("selected");
+      } else {
+        confessedPlayers.push(player);
+        btn.classList.add("selected");
+      }
+    }
+
+    function confirmConfession() {
+      document.getElementById("confessPage").classList.add("hidden");
+      document.getElementById("resultPage").classList.remove("hidden");
+
+      const result = document.getElementById("resultText");
+
+      result.innerHTML = `<h2 id="loadingText">⏳ กำลังสรุปผล</h2>`;
+
+      let dots = 0;
+
+      const loading = setInterval(() => {
+        dots = (dots + 1) % 4;
+        document.getElementById("loadingText").innerText =
+          "⏳ กำลังสรุปผล" + ".".repeat(dots);
+      }, 500);
+
+      setTimeout(() => {
+        clearInterval(loading);
+
+        showFinalResult();
+
+      }, 3000);
+    }
+
+    function showFinalResult() {
+      const result = document.getElementById("resultText");
+
+      if (confessedPlayers.length === players.length) {
+        result.innerHTML = `
+          <h2>🛡️ ไม่มีใครตาย</h2>
+          <p>ทุกคนสารภาพ</p>
+        `;
+        return;
+      }
+
+      if (confessedPlayers.includes(witchTarget)) {
+        result.innerHTML = `
+          <h2>🛡️ ไม่มีใครตาย</h2>
+          <p>มีคนสารภาพตรงกับคนที่แม่มดเลือก</p>
+        `;
+      } else {
+        result.innerHTML = `
+          <h2>☠️ คนตายคือ</h2>
+          <h1>${witchTarget}</h1>
+        `;
+      }
+    }
+
+    function nextRound() {
+      witchTarget = null;
+      confessedPlayers = [];
+      showWitchPage();
+    }
+
+    function resetGame() {
+      players = [];
+      witchTarget = null;
+      confessedPlayers = [];
+
+      document.getElementById("resultPage").classList.add("hidden");
+      document.getElementById("witchPage").classList.add("hidden");
+      document.getElementById("confessPage").classList.add("hidden");
+      document.getElementById("setup").classList.remove("hidden");
+
+      document.getElementById("playerCount").value = "";
+      document.getElementById("nameInputs").innerHTML = "";
+    }
+  </script>
+
+</body>
+</html>
